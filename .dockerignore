@@ -1,0 +1,18 @@
+# Only send the files required to build the application.
+**
+!Dockerfile
+!.dockerignore
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!src/**
+
+# Exclude generated files and credentials even under src/.
+**/__pycache__/
+**/*.py[cod]
+**/*.egg-info/
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
