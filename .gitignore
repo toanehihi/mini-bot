@@ -12,6 +12,9 @@ node_modules/
 venv/
 env/
 
+# Downloaded articles
+/articles/
+
 # Build outputs and caches
 dist/
 build/
