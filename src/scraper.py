@@ -7,11 +7,6 @@ from markdownify import markdownify
 
 from config import ARTICLES_API, OUT
 
-# Fetch articles page by page, starting from ARTICLES_API.
-# Each request uses a 30-second timeout and raises an exception for HTTP errors.
-# Parse the JSON response and yield each article individually (not a full list),
-# so the caller can process articles without loading every page into memory.
-# Follow next_page until it is null, which marks the end of pagination.
 def fetch_articles():
     url = ARTICLES_API
     while url:
@@ -25,7 +20,6 @@ def fetch_articles():
 def slugify(html_url):
     last = unquote(html_url.rstrip("/").split("/")[-1])
     return re.sub(r"[^a-z0-9]+", "-", last.lower()).strip("-")
-
 
 def to_markdown(article):
     soup = BeautifulSoup(article["body"], "html.parser")
