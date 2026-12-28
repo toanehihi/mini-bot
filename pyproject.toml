@@ -11,11 +11,13 @@ dependencies = [
     "beautifulsoup4>=4.15.0",
     "google-genai>=3.12.0",
     "markdownify>=1.2.4",
+    "python-dotenv>=1.2.5",
     "requests>=2.34.2",
 ]
 
 [project.scripts]
 main = "main:main"
+scraper = "scraper:scrape"
 
 [build-system]
 requires = ["setuptools>=61"]
@@ -23,7 +25,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
-py-modules = ["main"]
+py-modules = ["main", "scraper", "config"]
 
 [dependency-groups]
 dev = [
