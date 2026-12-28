@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 
 from google import genai
+from google.genai import types
 
 from config import (
     MAX_TOKENS,
@@ -65,6 +66,12 @@ def upload(client, store, path, article_id, digest, text):
         op = client.operations.get(op)
     if op.error:
         raise RuntimeError(f"{path.name}: {op.error}")
+    if not op.response or not op.response.document_name:
+        raise RuntimeError(f"{path.name}: upload completed without a document name")
+    doc = client.file_search_stores.documents.get(name=op.response.document_name)
+    if doc.state != types.DocumentState.STATE_ACTIVE:
+        raise RuntimeError(f"{path.name}: uploaded document is not active; old versions retained")
+    return doc
 
 
 def sync(folder=OUT):
@@ -86,21 +93,36 @@ def sync(folder=OUT):
         digest = hashlib.sha256(text.encode()).hexdigest()
         old = docs.get(article_id, [])
 
-        if any(h == digest and "FAILED" not in str(d.state) for d, h in old):
+        keep = next(
+            (
+                doc
+                for doc, stored_hash in old
+                if stored_hash == digest and doc.state == types.DocumentState.STATE_ACTIVE
+            ),
+            None,
+        )
+        if keep is not None:
             skipped += 1
-            logger.info("[%s/%s] SKIP %s (unchanged)", index, len(selected), path.name)
-            continue
+            logger.info("[%s/%s] SKIP upload %s (unchanged)", index, len(selected), path.name)
+        else:
+            logger.info("[%s/%s] UPLOAD %s", index, len(selected), path.name)
+            keep = upload(client, store, path, article_id, digest, text)
+            updated += bool(old)
+            added += not old
+            words = len(text.split())
+            chunks += max(1, math.ceil((words - OVERLAP) / (MAX_TOKENS - OVERLAP)))
 
-        logger.info("[%s/%s] UPLOAD %s", index, len(selected), path.name)
-        upload(client, store, path, article_id, digest, text)
+        # Always retry stale-version cleanup, including when upload was skipped.
         for doc, _ in old:
+            if doc.name == keep.name:
+                continue
             client.file_search_stores.documents.delete(
                 name=doc.name, config={"force": True}
             )
-        updated += bool(old)
-        added += not old
-        words = len(text.split())
-        chunks += max(1, math.ceil((words - OVERLAP) / (MAX_TOKENS - OVERLAP)))
+            logger.info("Removed stale document: %s", doc.name)
+
+        # Later files with the same article ID must see the version just kept.
+        docs[article_id] = [(keep, digest)]
         logger.info("[%s/%s] DONE %s", index, len(selected), path.name)
 
     logger.info("store=%s", store.name)
